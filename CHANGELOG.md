@@ -7,6 +7,21 @@ and releases are versioned by date: `YYYY.MM.DD`, with `.1`, `.2`, … for furth
 
 ## [Unreleased]
 
+## [2026.12.17] - 2026-12-17
+
+### Added
+
+- Expose the label height in dots to design tools for printers such as the Fichero D11s.
+
+### Changed
+
+- Prioritize likely BLE printers and combine duplicate sightings. Use **Show all devices** to see other nearby devices.
+
+### Fixed
+
+- Recover malformed Crafts&Co 4777 names from raw advertisements and support manual profile selection for nameless units.
+- Restore compatibility with Home Assistant 2026.5 and newer across validation and device registry changes.
+
 ## [2026.11.27b4] - 2026-11-27
 
 Pre-release.
