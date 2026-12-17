@@ -7,6 +7,8 @@ and releases are versioned by date: `YYYY.MM.DD`, with `.1`, `.2`, … for furth
 
 ## [Unreleased]
 
+## [2026.12.17.1] - 2026-12-17
+
 ### Added
 
 - Print through shared CUPS raw queues over IPP or IPPS, with setup, reconfiguration and queue status checks (#9).
