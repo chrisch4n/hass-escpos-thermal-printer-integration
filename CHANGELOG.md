@@ -7,6 +7,10 @@ and releases are versioned by date: `YYYY.MM.DD`, with `.1`, `.2`, … for furth
 
 ## [Unreleased]
 
+### Fixed
+
+- Prefer the D11s label printer's 2AF1/2AF0 BLE pair during setup and printing to address missing rows and stop timeouts (#6).
+
 ## [2026.12.17] - 2026-12-17
 
 ### Added

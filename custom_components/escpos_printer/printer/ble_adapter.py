@@ -215,7 +215,7 @@ class BlePrinterAdapter(EscposPrinterAdapterBase):
             if not acquired:
                 return
             try:
-                async with open_ble_printer(hass, self._mac, self.config.timeout):
+                async with open_ble_printer(hass, self._mac, self.config.timeout, self._profile):
                     pass
             except (*BLE_ERRORS, BlePrinterMismatchError) as err:
                 now = dt_util.utcnow()
@@ -243,7 +243,9 @@ class BlePrinterAdapter(EscposPrinterAdapterBase):
         raster = b"" if failed else printer.raster()
         if not failed and (raster or printer.feed_dots):
             try:
-                async with open_ble_printer(hass, self._mac, self.config.timeout) as link:
+                async with open_ble_printer(
+                    hass, self._mac, self.config.timeout, self._profile
+                ) as link:
                     await link.print_job(
                         self._profile, raster, printer.paper_feed(), printer.density
                     )
