@@ -44,6 +44,7 @@ from ..const import (
     CONF_TIMEOUT,
     CONF_WIDTH_PIXELS,
     CONNECTION_TYPE_BLUETOOTH,
+    CONNECTION_TYPE_CUPS,
     CONNECTION_TYPE_NETWORK,
     CONNECTION_TYPE_SERIAL,
     CONNECTION_TYPE_USB,
@@ -408,7 +409,11 @@ class EscposOptionsFlowHandler(CalibrationFlowMixin, config_entries.OptionsFlowW
                 default=opts.get(CONF_ALLOW_LOCAL_IMAGE_URLS, DEFAULT_ALLOW_LOCAL_IMAGE_URLS),
             ): bool,
         }
-        if connection_type not in (CONNECTION_TYPE_USB, CONNECTION_TYPE_SERIAL):
+        if connection_type not in (
+            CONNECTION_TYPE_USB,
+            CONNECTION_TYPE_SERIAL,
+            CONNECTION_TYPE_CUPS,
+        ):
             schema_fields[vol.Optional(CONF_KEEPALIVE, default=opts.get(CONF_KEEPALIVE, False))] = (
                 bool
             )

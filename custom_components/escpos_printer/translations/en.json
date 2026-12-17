@@ -10,7 +10,19 @@
           "connection_type": "Connection type"
         },
         "data_description": {
-          "connection_type": "Choose Network for TCP/IP connected printers or USB for directly connected printers."
+          "connection_type": "Choose CUPS for a shared raw queue or Network for direct TCP/IP printing."
+        }
+      },
+      "cups": {
+        "title": "CUPS (IPP / IPPS)",
+        "description": "Enter the server without a URL and the shared raw queue name, e.g. CatPrint_USB. The queue must accept jobs without authentication.",
+        "data": {
+          "host": "CUPS server",
+          "port": "Port",
+          "queue": "Raw queue",
+          "tls": "Use TLS (IPPS)",
+          "timeout": "Timeout (seconds)",
+          "profile": "Printer profile"
         }
       },
       "network": {
@@ -312,6 +324,8 @@
       }
     },
     "error": {
+      "cups_unavailable": "Check the server, port, TLS and queue. CUPS must be reachable and accepting jobs.",
+      "cups_invalid": "Enter a bare hostname or IP address and a valid queue name.",
       "cannot_connect": "Failed to connect to the network printer. Check the IP address and port (most ESC/POS printers listen on 9100), that the printer is powered on and reachable on the same network, and that no firewall is blocking the connection. If the printer sleeps when idle, try printing once to wake it.",
       "cannot_connect_usb": "Failed to connect to USB printer. Check that the printer is connected and permissions are configured correctly.",
       "usb_permission_denied": "Permission denied accessing USB device. On Linux, add udev rules or run with appropriate permissions. On Docker/HAOS, ensure the USB device is passed through to the container.",
@@ -753,6 +767,9 @@
     },
     "table_columns_exceed_width": {
       "message": "Column widths plus separators need {needed} characters, but only {available} are available (printer line width {line_width}). Reduce the column widths or total_width."
+    },
+    "cups_print_failed": {
+      "message": "CUPS did not confirm the job. Check the queue before resending."
     },
     "ble_print_failed": {
       "message": "The BLE printer did not acknowledge the print job."

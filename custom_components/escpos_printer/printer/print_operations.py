@@ -125,7 +125,8 @@ async def _qr_under_lock(
 
     def _map_qr_ec(level: str) -> Any:
         try:
-            from escpos import escpos as _esc  # noqa: PLC0415
+            # Replaced: from escpos import escpos as _esc (formerly noqa PLC0415)
+            from escpos import constants as _esc  # noqa: PLC0415
 
             return {
                 "L": getattr(_esc, "QR_ECLEVEL_L", "L"),

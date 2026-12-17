@@ -27,6 +27,7 @@ from ..const import (
     CONF_BT_MAC,
     CONF_CODEPAGE,
     CONF_CONNECTION_TYPE,
+    CONF_CUPS_QUEUE,
     CONF_DEFAULT_ALIGN,
     CONF_DEFAULT_CUT,
     CONF_IMPL,
@@ -37,6 +38,7 @@ from ..const import (
     CONF_VENDOR_ID,
     CONF_WIDTH_PIXELS,
     CONNECTION_TYPE_BLUETOOTH,
+    CONNECTION_TYPE_CUPS,
     CONNECTION_TYPE_NETWORK,
     CONNECTION_TYPE_SERIAL,
     CONNECTION_TYPE_USB,
@@ -54,6 +56,8 @@ _LOGGER = logging.getLogger(__name__)
 def _make_entry_title(data: dict[str, Any], user_data: dict[str, Any]) -> str:
     """Build a config entry title from the merged data, by connection type."""
     connection_type = data.get(CONF_CONNECTION_TYPE, CONNECTION_TYPE_NETWORK)
+    if connection_type == CONNECTION_TYPE_CUPS:
+        return f"CUPS ({data[CONF_CUPS_QUEUE]})"
     if connection_type == CONNECTION_TYPE_USB:
         return str(
             user_data.get(

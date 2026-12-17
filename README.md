@@ -21,7 +21,7 @@
 <!-- header:end -->
 
 Print receipts, labels, QR codes, and more from Home Assistant automations.
-Connect any ESC/POS capable network, USB, bluetooth, or serial thermal printer and
+Connect any ESC/POS capable network, CUPS, USB, Bluetooth, or serial thermal printer and
 start printing in minutes.
 
 ![Printed Receipt Example](docs/assets/receipt.png)
@@ -30,7 +30,7 @@ start printing in minutes.
 
 - Print door access logs, temperature alerts, todo lists, daily reports, or
   shopping lists automatically
-- Works with any $30+ thermal printer (network, USB, Bluetooth, or serial)
+- Works with any $30+ thermal printer (network, CUPS, USB, Bluetooth, or serial)
   that supports ESC/POS
 - Connects via TCP/IP, USB, Bluetooth, or a serial (UART/RS-232) cable or
   ESPHome serial proxy
@@ -66,6 +66,7 @@ start printing in minutes.
   integration still works on HA 2026.5+, and 0.4.x on HA 2024.8+, if
   you're stuck on an older release)
 - Thermal printer with ESC/POS support (most receipt printers)
+- **CUPS printers:** Share a raw ESC/POS queue over IPP or IPPS, usually on port 631. See [CUPS setup](docs/cups.md).
 - **Network printers:** Accessible on your network (typically port 9100)
 - **USB printers:** Connected directly to your Home Assistant host (requires libusb)
 - **Bluetooth Classic printers:** Use a Linux host with kernel `AF_BLUETOOTH` support.

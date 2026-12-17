@@ -28,6 +28,8 @@ from .const import (
     CONF_BT_MAC,
     CONF_CODEPAGE,
     CONF_CONNECTION_TYPE,
+    CONF_CUPS_QUEUE,
+    CONF_CUPS_TLS,
     CONF_DEFAULT_ALIGN,
     CONF_DEFAULT_CUT,
     CONF_IMPL,
@@ -47,12 +49,14 @@ from .const import (
     CONF_VENDOR_ID,
     CONF_WIDTH_PIXELS,
     CONNECTION_TYPE_BLUETOOTH,
+    CONNECTION_TYPE_CUPS,
     CONNECTION_TYPE_NETWORK,
     CONNECTION_TYPE_SERIAL,
     CONNECTION_TYPE_USB,
     DEFAULT_ALIGN,
     DEFAULT_ALLOW_LOCAL_IMAGE_URLS,
     DEFAULT_BAUDRATE,
+    DEFAULT_CUPS_PORT,
     DEFAULT_CUT,
     DEFAULT_IN_EP,
     DEFAULT_LINE_WIDTH,
@@ -69,8 +73,10 @@ from .const import (
 )
 from .printer import (
     BluetoothPrinterConfig,
+    CupsPrinterConfig,
     EscposPrinterAdapterBase,
     NetworkPrinterConfig,
+    PrinterConfigTypes,
     SerialPrinterConfig,
     UsbPrinterConfig,
     create_printer_adapter,
@@ -260,13 +266,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: EscposConfigEntry) -> bo
     # ever sees real profile names. Executor: resolution loads the
     # capabilities YAML.
     shared["profile"] = await hass.async_add_executor_job(canonical_profile_key, shared["profile"])
-    config: UsbPrinterConfig | NetworkPrinterConfig | BluetoothPrinterConfig | SerialPrinterConfig
+    config: PrinterConfigTypes
     if connection_type == CONNECTION_TYPE_USB:
         config = UsbPrinterConfig(
             vendor_id=entry.data.get(CONF_VENDOR_ID, 0),
             product_id=entry.data.get(CONF_PRODUCT_ID, 0),
             in_ep=entry.data.get(CONF_IN_EP, DEFAULT_IN_EP),
             out_ep=entry.data.get(CONF_OUT_EP, DEFAULT_OUT_EP),
+            **shared,
+        )
+    elif connection_type == CONNECTION_TYPE_CUPS:
+        config = CupsPrinterConfig(
+            host=entry.data[CONF_HOST],
+            port=entry.data.get(CONF_PORT, DEFAULT_CUPS_PORT),
+            queue=entry.data[CONF_CUPS_QUEUE],
+            tls=entry.data.get(CONF_CUPS_TLS, False),
             **shared,
         )
     elif connection_type == CONNECTION_TYPE_BLUETOOTH:

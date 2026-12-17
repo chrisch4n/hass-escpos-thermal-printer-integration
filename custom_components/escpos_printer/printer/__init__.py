@@ -11,6 +11,7 @@ from .bluetooth_adapter import BluetoothPrinterAdapter
 from .config import (
     BasePrinterConfig,
     BluetoothPrinterConfig,
+    CupsPrinterConfig,
     NetworkPrinterConfig,
     PrinterConfig,
     PrinterConfigTypes,
@@ -29,6 +30,7 @@ __all__ = [
     "BasePrinterConfig",
     "BluetoothPrinterAdapter",
     "BluetoothPrinterConfig",
+    "CupsPrinterConfig",
     "EscposPrinterAdapter",
     "EscposPrinterAdapterBase",
     "NetworkPrinterAdapter",

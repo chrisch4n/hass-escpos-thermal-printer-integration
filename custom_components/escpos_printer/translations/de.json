@@ -10,7 +10,19 @@
           "connection_type": "Verbindungsart"
         },
         "data_description": {
-          "connection_type": "Wähle „Netzwerk“ für Drucker per TCP/IP oder „USB“ für direkt angeschlossene Drucker."
+          "connection_type": "Für eine freigegebene RAW-Warteschlange wähle CUPS. Netzwerk verwendet direktes TCP/IP."
+        }
+      },
+      "cups": {
+        "title": "CUPS (IPP / IPPS)",
+        "description": "Gib den Server ohne URL und den Namen der freigegebenen RAW-Warteschlange ein, z. B. CatPrint_USB. Die Warteschlange muss Druckaufträge ohne Anmeldung annehmen.",
+        "data": {
+          "host": "CUPS-Server",
+          "port": "Port",
+          "queue": "RAW-Warteschlange",
+          "tls": "TLS verwenden (IPPS)",
+          "timeout": "Zeitlimit (Sekunden)",
+          "profile": "Druckerprofil"
         }
       },
       "network": {
@@ -312,6 +324,8 @@
       }
     },
     "error": {
+      "cups_unavailable": "Prüfe Server, Port, TLS und Warteschlange. CUPS muss erreichbar sein und Aufträge annehmen.",
+      "cups_invalid": "Gib nur den Hostnamen oder die IP und einen gültigen Warteschlangennamen ein.",
       "cannot_connect": "Die Verbindung zum Netzwerkdrucker ist fehlgeschlagen. Prüfe IP-Adresse und Port (die meisten ESC/POS-Drucker hören auf 9100), ob der Drucker eingeschaltet und im selben Netzwerk erreichbar ist und ob keine Firewall die Verbindung blockiert. Schläft der Drucker im Leerlauf, drucke einmal etwas, um ihn aufzuwecken.",
       "cannot_connect_usb": "Die Verbindung zum USB-Drucker ist fehlgeschlagen. Prüfe, ob der Drucker angeschlossen ist und die Berechtigungen stimmen.",
       "usb_permission_denied": "Zugriff auf das USB-Gerät verweigert. Füge unter Linux udev-Regeln hinzu oder starte mit passenden Berechtigungen. Stelle bei Docker/HAOS sicher, dass das USB-Gerät an den Container durchgereicht wird.",
@@ -753,6 +767,9 @@
     },
     "table_columns_exceed_width": {
       "message": "Spaltenbreiten plus Trennzeichen benötigen {needed} Zeichen, verfügbar sind aber nur {available} (Zeilenbreite des Druckers: {line_width}). Verringere die Spaltenbreiten oder total_width."
+    },
+    "cups_print_failed": {
+      "message": "CUPS hat den Druckauftrag nicht bestätigt. Prüfe vor dem erneuten Drucken die Warteschlange."
     },
     "ble_print_failed": {
       "message": "Der BLE-Druckauftrag wurde nicht bestätigt."

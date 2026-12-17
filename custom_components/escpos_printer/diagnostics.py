@@ -162,7 +162,7 @@ async def async_get_config_entry_diagnostics(
         }
     else:
         entry_data = {
-            CONF_CONNECTION_TYPE: CONNECTION_TYPE_NETWORK,
+            CONF_CONNECTION_TYPE: connection_type,
             CONF_HOST: data.get(CONF_HOST),
             CONF_PORT: data.get(CONF_PORT),
             CONF_CODEPAGE: data.get(CONF_CODEPAGE),

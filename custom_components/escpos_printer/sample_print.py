@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_BLE_PROFILE
+from .const import CONF_BLE_PROFILE, CONF_CONNECTION_TYPE, CONNECTION_TYPE_CUPS
 from .text_effects.box import render_box
 from .text_effects.table import render_table
 
@@ -55,6 +55,10 @@ async def async_print_sample(hass: HomeAssistant, entry: EscposConfigEntry) -> N
         header=True,
     )
 
+    cut_mode = runtime.defaults.get("cut") or "full"
+    if cut_mode == "none":
+        cut_mode = "full"
+
     async with adapter.batch_connection(hass) as page:
         await page.print_image(image=logo, auto_resize=True)
         await page.print_text(text=header + "\n")
@@ -67,10 +71,13 @@ async def async_print_sample(hass: HomeAssistant, entry: EscposConfigEntry) -> N
         await page.print_text(text=f"Docs & source:\n{_REPO_URL}\n")
         await page.feed(2)
 
-    # Batch pages never cut (documented _BatchPage contract) — follow-up
+        # Keep the cut in the same spool job so another client cannot interleave a receipt.
+        if entry.data.get(CONF_CONNECTION_TYPE) == CONNECTION_TYPE_CUPS:
+            await page.cut_and_feed(cut_mode, 0)
+            return
+
+    # For direct transports, keep the separate cut used by the calibration wizard.
+    # Previous behavior: Batch pages never cut (documented _BatchPage contract) — follow-up
     # cut like the calibration wizard does. "none" would make the button
     # print an uncut dangling receipt, so fall back to full.
-    cut_mode = runtime.defaults.get("cut") or "full"
-    if cut_mode == "none":
-        cut_mode = "full"
     await adapter.cut(hass, mode=cut_mode)

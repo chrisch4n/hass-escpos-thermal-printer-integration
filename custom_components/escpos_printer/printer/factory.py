@@ -7,10 +7,12 @@ from .ble_adapter import BlePrinterAdapter
 from .bluetooth_adapter import BluetoothPrinterAdapter
 from .config import (
     BluetoothPrinterConfig,
+    CupsPrinterConfig,
     PrinterConfigTypes,
     SerialPrinterConfig,
     UsbPrinterConfig,
 )
+from .cups_adapter import CupsPrinterAdapter
 from .network_adapter import NetworkPrinterAdapter
 from .serial_adapter import SerialPrinterAdapter
 from .usb_adapter import UsbPrinterAdapter
@@ -18,6 +20,8 @@ from .usb_adapter import UsbPrinterAdapter
 
 def create_printer_adapter(config: PrinterConfigTypes) -> EscposPrinterAdapterBase:
     """Factory function to create the appropriate printer adapter based on configuration."""
+    if isinstance(config, CupsPrinterConfig):
+        return CupsPrinterAdapter(config)
     if isinstance(config, UsbPrinterConfig):
         return UsbPrinterAdapter(config)
     if isinstance(config, BluetoothPrinterConfig):

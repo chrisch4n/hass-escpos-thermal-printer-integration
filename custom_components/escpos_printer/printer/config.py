@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Literal
 
 from ..const import (
     DEFAULT_BAUDRATE,
+    DEFAULT_CUPS_PORT,
     DEFAULT_IN_EP,
     DEFAULT_OUT_EP,
     DEFAULT_RFCOMM_CHANNEL,
@@ -62,6 +63,17 @@ class NetworkPrinterConfig(BasePrinterConfig):
 
 
 @dataclass
+class CupsPrinterConfig(BasePrinterConfig):
+    """A raw queue shared by a CUPS server."""
+
+    connection_type: Literal["cups"] = field(default="cups", repr=False)
+    host: str = ""
+    port: int = DEFAULT_CUPS_PORT
+    queue: str = ""
+    tls: bool = False
+
+
+@dataclass
 class UsbPrinterConfig(BasePrinterConfig):
     """Configuration for USB printers."""
 
@@ -101,7 +113,11 @@ class SerialPrinterConfig(BasePrinterConfig):
 
 # Type alias for config union (use for type hints)
 PrinterConfigTypes = (
-    NetworkPrinterConfig | UsbPrinterConfig | BluetoothPrinterConfig | SerialPrinterConfig
+    NetworkPrinterConfig
+    | CupsPrinterConfig
+    | UsbPrinterConfig
+    | BluetoothPrinterConfig
+    | SerialPrinterConfig
 )
 
 # Backward-compatible alias: PrinterConfig(...) still works and creates NetworkPrinterConfig

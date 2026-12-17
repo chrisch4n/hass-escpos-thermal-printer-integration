@@ -16,6 +16,7 @@ from ..const import (
     CONF_BLE_PROFILE,
     CONF_CONNECTION_TYPE,
     CONNECTION_TYPE_BLUETOOTH,
+    CONNECTION_TYPE_CUPS,
     CONNECTION_TYPE_NETWORK,
     CONNECTION_TYPE_SERIAL,
     CONNECTION_TYPE_USB,
@@ -23,6 +24,7 @@ from ..const import (
 )
 from .ble_steps import BleFlowMixin
 from .bluetooth_steps import BluetoothFlowMixin
+from .cups_steps import CupsFlowMixin
 from .discovery_steps import DiscoveryFlowMixin
 from .import_steps import ImportFlowMixin
 from .network_steps import NetworkFlowMixin
@@ -36,6 +38,7 @@ _BLE_CHOICE = "bluetooth_le"
 
 class EscposConfigFlow(
     NetworkFlowMixin,
+    CupsFlowMixin,
     DiscoveryFlowMixin,
     UsbFlowMixin,
     BluetoothFlowMixin,
@@ -94,13 +97,19 @@ class EscposConfigFlow(
                 return await self.async_step_bluetooth_select()
             if connection_type == CONNECTION_TYPE_SERIAL:
                 return await self.async_step_serial()
-            return await self.async_step_network()
+            network_step = (
+                self.async_step_cups
+                if connection_type == CONNECTION_TYPE_CUPS
+                else self.async_step_network
+            )
+            return await network_step()
 
         data_schema = vol.Schema(
             {
                 vol.Required(CONF_CONNECTION_TYPE, default=CONNECTION_TYPE_NETWORK): vol.In(
                     {
                         CONNECTION_TYPE_NETWORK: "Network (TCP/IP)",
+                        CONNECTION_TYPE_CUPS: "CUPS (IPP / IPPS)",
                         CONNECTION_TYPE_USB: "USB (Direct)",
                         CONNECTION_TYPE_BLUETOOTH: "Bluetooth (RFCOMM)",
                         _BLE_CHOICE: "Bluetooth Low Energy (BLE)",
@@ -125,6 +134,8 @@ class EscposConfigFlow(
         """
         entry = self._get_reconfigure_entry()
         connection_type = entry.data.get(CONF_CONNECTION_TYPE, CONNECTION_TYPE_NETWORK)
+        if connection_type == CONNECTION_TYPE_CUPS:
+            return await self.async_step_cups(user_input)
         if connection_type == CONNECTION_TYPE_USB:
             return await self.async_step_reconfigure_usb()
         if connection_type == CONNECTION_TYPE_BLUETOOTH:

@@ -41,6 +41,10 @@ CONF_MAC_ADDRESS = "mac_address"
 # Connection type configuration
 CONF_CONNECTION_TYPE = "connection_type"
 CONNECTION_TYPE_NETWORK = "network"
+CONNECTION_TYPE_CUPS = "cups"
+CONF_CUPS_QUEUE = "queue"
+CONF_CUPS_TLS = "tls"
+DEFAULT_CUPS_PORT = 631
 CONNECTION_TYPE_USB = "usb"
 CONNECTION_TYPE_BLUETOOTH = "bluetooth"
 CONNECTION_TYPE_SERIAL = "serial"

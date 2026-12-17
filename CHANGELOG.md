@@ -7,8 +7,13 @@ and releases are versioned by date: `YYYY.MM.DD`, with `.1`, `.2`, … for furth
 
 ## [Unreleased]
 
+### Added
+
+- Print through shared CUPS raw queues over IPP or IPPS, with setup, reconfiguration and queue status checks (#9).
+
 ### Fixed
 
+- Resolve QR correction levels from python-escpos constants so sample receipts render correctly.
 - Prefer the D11s label printer's 2AF1/2AF0 BLE pair during setup and printing to address missing rows and stop timeouts (#6).
 
 ## [2026.12.17] - 2026-12-17
