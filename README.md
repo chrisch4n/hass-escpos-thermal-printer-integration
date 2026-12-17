@@ -12,7 +12,7 @@
   <a href="https://github.com/cognitivegears/ha-escpos-thermal-printer/releases"><img src="https://img.shields.io/github/downloads/cognitivegears/ha-escpos-thermal-printer/v1.3.0/total?label=downloads&amp;color=1877A5&amp;style=for-the-badge" alt="downloads" height="28"></a><br>
   <a href="https://github.com/cognitivegears/ha-escpos-thermal-printer/stargazers"><img src="https://img.shields.io/github/stars/cognitivegears/ha-escpos-thermal-printer?label=stars&amp;style=flat" alt="stars" height="20"></a>
   <a href="https://github.com/cognitivegears/ha-escpos-thermal-printer/forks"><img src="https://img.shields.io/github/forks/cognitivegears/ha-escpos-thermal-printer?label=forks&amp;style=flat" alt="forks" height="20"></a>
-  <img src="https://img.shields.io/static/v1?label=tests&amp;message=1558%20passed&amp;color=2F855A&amp;style=flat" alt="tests" height="20">
+  <img src="https://img.shields.io/static/v1?label=tests&amp;message=1560%20passed&amp;color=2F855A&amp;style=flat" alt="tests" height="20">
   <a href="https://github.com/cognitivegears/ha-escpos-thermal-printer/issues"><img src="https://img.shields.io/github/issues/cognitivegears/ha-escpos-thermal-printer?label=issues&amp;style=flat" alt="issues" height="20"></a><br>
   <a href="https://paypal.me/seb5594"><img src="https://img.shields.io/static/v1?label=Support&amp;message=PayPal&amp;color=0070BA&amp;logo=paypal&amp;logoColor=white&amp;style=for-the-badge" alt="PayPal" height="24"></a>
   <a href="https://buymeacoffee.com/seb5594"><img src="https://raw.githubusercontent.com/seb5594/Home-Assistant-Apps/473dc258f963096745aac327df54950eb9b59066/.github/assets/support-beer.svg" alt="Buy me a beer" height="24"></a><br>
