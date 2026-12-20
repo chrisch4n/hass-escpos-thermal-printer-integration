@@ -50,7 +50,7 @@ include = ["custom_components*", "scripts*"]
 dev = [
     "pytest==9.2.0",
     "pytest-homeassistant-custom-component==0.13.375",
-    "mypy==2.4.1",
+    "mypy==2.5.0",
     "ruff==0.17.8",
     "pre-commit==4.7.0",
     "bandit==1.9.4",
