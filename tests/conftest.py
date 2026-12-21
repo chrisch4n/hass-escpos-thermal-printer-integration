@@ -1,5 +1,5 @@
-from collections.abc import AsyncIterator, Generator
 import importlib
+from collections.abc import AsyncIterator, Generator
 import io
 from pathlib import Path
 import struct
