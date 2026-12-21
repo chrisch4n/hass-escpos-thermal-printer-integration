@@ -48,7 +48,8 @@ include = ["custom_components*", "scripts*"]
 # and local uv workflows (`uv sync --all-extras`) read these. PEP 735
 # `[dependency-groups]` is intentionally NOT used to avoid drift.
 dev = [
-    "pytest==9.2.0",
+    # Keep pytest aligned with pytest-homeassistant-custom-component's exact compatibility pin.
+    "pytest==9.0.3",
     "pytest-homeassistant-custom-component==0.13.375",
     "mypy==2.5.0",
     "ruff==0.17.8",
