@@ -1,16 +1,15 @@
-from collections.abc import AsyncIterator, Generator
 import importlib
 import io
-from pathlib import Path
 import struct
 import sys
 import threading
 import types
+from collections.abc import AsyncIterator, Generator
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-
 
 # Keep the shared HA test plugin compatible with newer habluetooth releases.
 # pytest-homeassistant-custom-component still patches this legacy seam during
@@ -387,13 +386,12 @@ def avoid_safe_shutdown_thread(monkeypatch: Any, request: Any) -> None:
 @pytest.fixture
 async def network_entry(hass: Any) -> Any:
     """Set up a Network printer config entry. Replaces per-test `_setup_entry`."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
-
     from custom_components.escpos_printer.const import (
         CONF_HOST,
         CONF_PORT,
         DOMAIN,
     )
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain=DOMAIN,
