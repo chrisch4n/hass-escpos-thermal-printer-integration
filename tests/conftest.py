@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator, Generator
+import importlib
 import io
 from pathlib import Path
 import struct
@@ -15,7 +16,7 @@ import pytest
 # pytest-homeassistant-custom-component still patches this legacy seam during
 # fixture setup, although current habluetooth versions no longer export it.
 try:
-    from habluetooth import util as _habluetooth_util
+    _habluetooth_util = importlib.import_module("habluetooth.util")
 except ImportError:
     _habluetooth_util = None
 
