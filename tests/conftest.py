@@ -11,6 +11,22 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 
+# Keep the shared HA test plugin compatible with newer habluetooth releases.
+# pytest-homeassistant-custom-component still patches this legacy seam during
+# fixture setup, although current habluetooth versions no longer export it.
+try:
+    from habluetooth import util as _habluetooth_util
+except ImportError:
+    _habluetooth_util = None
+
+if _habluetooth_util is not None and not hasattr(_habluetooth_util, "recover_adapter"):
+
+    async def _recover_adapter_compat(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    _habluetooth_util.recover_adapter = _recover_adapter_compat
+
+
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: Any) -> None:
     return
