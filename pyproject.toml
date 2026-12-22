@@ -49,7 +49,7 @@ include = ["custom_components*", "scripts*"]
 # `[dependency-groups]` is intentionally NOT used to avoid drift.
 dev = [
     # Keep pytest aligned with pytest-homeassistant-custom-component's exact compatibility pin.
-    "pytest==9.0.3",
+    "pytest==9.2.0",
     "pytest-homeassistant-custom-component==0.13.375",
     "mypy==2.5.0",
     "ruff==0.17.8",
