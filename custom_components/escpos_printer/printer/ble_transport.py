@@ -58,11 +58,9 @@ _COMPRESSED_CHUNK_DELAY = 0.04
 _REPLY_TIMEOUT = 5
 _PRINT_TIMEOUT = 60
 _FATAL_STATUS = 0x56  # Cover open, paper out, or printhead overheated.
-# Fichero A4 (6181): the printer reads only the low byte of a GS v 0 row count
-# and prints one frame per job, so pages go out as jobs of at most 240 rows.
-_A4_BAND_ROWS = 240
-_A4_TEAR_ROWS = 160  # 20 mm from the printhead to the tear bar
-_A4_SETUP_PAUSE = 0.3  # It answers neither enable nor paper type.
+_A4_TEAR_ROWS = 160  # 20 mm, moves the last printed row past the tear bar.
+_A4_SETUP_PAUSE = 0.3  # The A4 printer answers neither enable, paper type nor feed.
+_A4_SLOWEST_ROWS = 30  # Rows per second to allow for; it prints about 90.
 
 
 _AD_LOCAL_NAME_TYPES = (0x08, 0x09)  # shortened / complete local name
@@ -141,27 +139,6 @@ def _match_ack(data: bytes) -> bool:
     if len(data) >= 2 and data[0] == 0xFF:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ble_printer_error")
     return data.startswith((b"\xaa", b"OK"))
-
-
-def fichero_a4_bands(pixels: bytes, rows: int, stride: int) -> list[tuple[int, int]]:
-    """(first row, row count) of the bands a Fichero A4 page is printed in.
-
-    A band ends on a blank row where its second half has one, so the seam
-    between two jobs falls between lines of text.
-    """
-    blank = bytes(stride)
-    bands = []
-    start = 0
-    while start < rows:
-        end = min(start + _A4_BAND_ROWS, rows)
-        if end < rows:
-            for last in range(end - 1, start + _A4_BAND_ROWS // 2 - 1, -1):
-                if pixels[last * stride : (last + 1) * stride] == blank:
-                    end = last + 1
-                    break
-        bands.append((start, end - start))
-        start = end
-    return bands
 
 
 def _compressed_raster(raster: bytes) -> bytes:
@@ -298,7 +275,7 @@ class BlePrinterLink:
             await self.request(b"\x10\xff\x10\x00" + bytes([density]), _match_ack)
 
         if profile.dialect == FICHERO_A4_DIALECT:
-            await self._print_fichero_a4(profile, raster, feed_dots)
+            await self._print_fichero_a4(raster, feed_dots)
             return
 
         aiyin = profile.dialect == "aiyin" or variant == "aiyin"
@@ -330,35 +307,33 @@ class BlePrinterLink:
         if status & _FATAL_STATUS:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ble_printer_error")
 
-    async def _print_fichero_a4(
-        self, profile: BlePrinterProfile, raster: bytes, feed_dots: int
-    ) -> None:
-        """Print on the Fichero A4 printer (6181), one job per band.
+    async def _print_fichero_a4(self, raster: bytes, feed_dots: int) -> None:
+        """Print one page on the Fichero A4 printer (6181) on roll paper.
 
-        Each band of at most 240 rows is a job of its own that ends with the
-        stop acknowledgement. Data goes out without pauses: a printer that
-        runs out of data prints faint copies of rows from its ring buffer.
-        Feed commands are ignored in roll mode, so the paper fed past the
-        tear bar is blank rows.
+        The raster goes out without pauses: the printer prints about 90 rows
+        per second, and 200 bytes every 20 ms are only 48. When it ran out of
+        data in tests, it printed faint copies of earlier rows or stopped.
         """
         await self.learn_mtu()
-        stride = profile.width // 8
-        rows = unpack_from("<HH", raster, 4)[1] if raster else 0
-        feed = max(_A4_TEAR_ROWS, feed_dots)
-        pixels = (raster[8:] if raster else b"") + bytes(feed * stride)
-        rows += feed
-        for start, count in fichero_a4_bands(pixels, rows, stride):
-            # Vendor app sequence for roll paper: enable, wake-up, paper type 01.
-            await self.write(b"\x10\xff\xfe\x01")
-            await asyncio.sleep(_A4_SETUP_PAUSE)
-            await self.write(bytes(12))
-            await asyncio.sleep(0.05)
-            await self.write(b"\x10\xff\x10\x03\x01")
-            await asyncio.sleep(_A4_SETUP_PAUSE)
-            band = pixels[start * stride : (start + count) * stride]
-            await self.write(b"\x1dv0\x00" + pack("<HH", stride, count) + band, paced=False)
+        # Vendor app sequence for roll paper: enable, wake-up, paper type 01.
+        await self.write(b"\x10\xff\xfe\x01")
+        await asyncio.sleep(_A4_SETUP_PAUSE)
+        await self.write(bytes(12))
+        await asyncio.sleep(0.05)
+        await self.write(b"\x10\xff\x10\x03\x01")
+        await asyncio.sleep(_A4_SETUP_PAUSE)
+        rows = 0
+        if raster:
+            rows = unpack_from("<HH", raster, 4)[1]
+            feed_dots = max(_A4_TEAR_ROWS, feed_dots)
+            await self.write(raster, paced=False)
             await asyncio.sleep(0.5)
-            await self.request(b"\x10\xff\xfe\x45", _match_ack, _PRINT_TIMEOUT)
+        await self.write(b"\x10\xff\xf0" + pack("<H", min(feed_dots, 0xFFFF)))
+        await asyncio.sleep(_A4_SETUP_PAUSE)
+        # Acknowledged once the page is printed.
+        await self.request(
+            b"\x10\xff\xfe\x45", _match_ack, _PRINT_TIMEOUT + rows / _A4_SLOWEST_ROWS
+        )
 
     async def _start_job(self, *, aiyin: bool, continuous: bool) -> None:
         if not aiyin:

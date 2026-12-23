@@ -37,6 +37,7 @@ from custom_components.escpos_printer.printer.ble_transport import BlePrinterLin
 from custom_components.escpos_printer.sample_print import async_print_sample
 
 _MAC = "AA:BB:CC:DD:EE:FF"
+_A4_STOP = b"\x10\xff\xfe\x45"
 _MODEL = BlePrinterProfile(
     name="Pocket printer", width=384, dialect="lujiang", model_names=("DP_D1",)
 )
@@ -640,18 +641,8 @@ def test_fichero_a4_profile_maps_the_density_range():
     assert label.density == 2
 
 
-def test_fichero_a4_bands_end_between_lines():
-    """Bands hold at most 240 rows and end on a blank row where one is near."""
-    stride = 4
-    ink, blank = b"\xff" * stride, bytes(stride)
-    pixels = ink * 200 + blank * 10 + ink * 90
-    assert ble_transport.fichero_a4_bands(pixels, 300, stride) == [(0, 210), (210, 90)]
-    assert ble_transport.fichero_a4_bands(ink * 300, 300, stride) == [(0, 240), (240, 60)]
-
-
-async def test_fichero_a4_prints_one_job_per_band():
-    """A page goes out as jobs of at most 240 rows, unpaced, ending in blank paper."""
-    profile = get_ble_profiles()["fichero_a4_6181"]
+def _fichero_a4_link():
+    """A link to a fake A4 printer behind BlueZ, and the payloads written to it."""
     char = SimpleNamespace(
         properties=["write-without-response"], max_write_without_response_size=20
     )
@@ -667,53 +658,83 @@ async def test_fichero_a4_prints_one_job_per_band():
     client._backend = Backend()
     link = BlePrinterLink(client, char, "FICHERO_6181_BLE")
     writes = []
-    stop = b"\x10\xff\xfe\x45"
+    replies = {b"\x10\xff\x40": b"\x00", b"\x10\xff\x10\x00\x03": b"OK", _A4_STOP: b"\xaa"}
 
     async def send(_, payload, *, response):
         writes.append(bytes(payload))
-        if reply := {b"\x10\xff\x40": b"\x00", b"\x10\xff\x10\x00\x03": b"OK", stop: b"\xaa"}.get(
-            bytes(payload)
-        ):
+        if payload == _A4_STOP:
+            # Notices sent while printing do not end the job.
+            link.received(char, bytearray(b"\xfb\x03"))
+        if reply := replies.get(bytes(payload)):
             link.received(char, bytearray(reply))
 
     client.write_gatt_char.side_effect = send
+    return link, writes
+
+
+async def test_fichero_a4_prints_a_page_as_one_raster():
+    """A long page goes out in one unpaced raster, followed by the feed command."""
+    profile = get_ble_profiles()["fichero_a4_6181"]
+    link, writes = _fichero_a4_link()
     job = BleRasterJob(profile)
     with Image.new("L", (profile.width, 300), 255) as image:
         image.paste(0, (0, 0, 400, 300))
         job.image(image)
     raster = job.raster()
+    assert unpack("<HH", raster[4:8]) == (profile.width // 8, 300)
 
     with patch.object(ble_transport.asyncio, "sleep", new=AsyncMock()) as sleep:
         await link.print_job(profile, raster, job.paper_feed(), 3)
 
-    assert writes[:2] == [b"\x10\xff\x40", b"\x10\xff\x10\x00\x03"]
-    jobs, current = [], []
-    for payload in writes[2:]:
-        if payload == stop:
-            jobs.append(current)
-            current = []
-        else:
-            current.append(payload)
-    assert not current
-    assert len(jobs) == 2
-    stride = profile.width // 8
-    printed = b""
-    for job_writes in jobs:
-        assert job_writes[:3] == [b"\x10\xff\xfe\x01", bytes(12), b"\x10\xff\x10\x03\x01"]
-        assert 20 < max(map(len, job_writes[3:])) <= 200
-        frame = b"".join(job_writes[3:])
-        assert frame[:4] == b"\x1dv0\x00"
-        width, rows = unpack("<HH", frame[4:8])
-        assert width == stride
-        assert rows <= 240
-        assert len(frame) == 8 + rows * stride
-        printed += frame[8:]
-    # The page, then 20 mm of blank rows to clear the tear bar.
-    assert printed[: 300 * stride] == raster[8:]
-    assert printed[300 * stride :] == bytes(160 * stride)
+    setup = [
+        b"\x10\xff\x40",
+        b"\x10\xff\x10\x00\x03",
+        b"\x10\xff\xfe\x01",
+        bytes(12),
+        b"\x10\xff\x10\x03\x01",
+    ]
+    # 160 rows (20 mm) clear the tear bar.
+    finish = [b"\x10\xff\xf0\xa0\x00", _A4_STOP]
+    chunks = writes[len(setup) : -len(finish)]
+    assert writes == [*setup, *chunks, *finish]
+    assert b"".join(chunks) == raster
+    assert 20 < max(map(len, chunks)) <= 200
     # Only the commands are paced; raster chunks follow each other directly.
-    raster_chunks = sum(len(job_writes) - 3 for job_writes in jobs)
-    assert sleep.await_args_list.count(((0.02,), {})) == len(writes) - raster_chunks
+    assert sleep.await_args_list.count(((0.02,), {})) == len(setup) + len(finish)
+
+
+async def test_fichero_a4_feeds_without_a_page():
+    """A feed on its own moves the paper as far as asked."""
+    profile = get_ble_profiles()["fichero_a4_6181"]
+    link, writes = _fichero_a4_link()
+    job = BleRasterJob(profile)
+    job.ln(3)
+    with patch.object(ble_transport.asyncio, "sleep", new=AsyncMock()):
+        await link.print_job(profile, job.raster(), job.paper_feed(), None)
+    assert writes[-2:] == [b"\x10\xff\xf0" + pack("<H", job.feed_dots), _A4_STOP]
+    assert not any(payload.startswith(b"\x1dv0") for payload in writes)
+
+
+async def test_fichero_a4_waits_longer_for_longer_pages():
+    """The end of a page is acknowledged only once it is printed."""
+    profile = get_ble_profiles()["fichero_a4_6181"]
+    link, _ = _fichero_a4_link()
+    timeouts = []
+    request = link.request
+
+    async def record(command, accepts, timeout=ble_transport._REPLY_TIMEOUT):
+        if command == _A4_STOP:
+            timeouts.append(timeout)
+        return await request(command, accepts, timeout)
+
+    header = b"\x1dv0\x00" + pack("<HH", profile.width // 8, 2400)
+    with (
+        patch.object(ble_transport.asyncio, "sleep", new=AsyncMock()),
+        patch.object(link, "request", record),
+    ):
+        await link.print_job(profile, header + bytes(2400 * profile.width // 8), 0, None)
+    # A full A4 page takes about 30 s at 90 rows per second.
+    assert timeouts == [pytest.approx(140)]
 
 
 async def test_fichero_a4_setup_without_model_reply(hass):  # type: ignore[no-untyped-def]

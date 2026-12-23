@@ -42,23 +42,22 @@ thermal printer for A4 roll paper. Choose the `FICHERO_6181_BLE` entry;
 `FICHERO_6181` is the Classic Bluetooth one. The printhead is 1648 dots
 (206 mm) wide at 203 dpi, and the print density has five levels.
 
-The printer differs from the label printers in three ways, all found on
-hardware:
-
-- It reads only the low byte of a raster's row count and prints one
-  raster per job. A page therefore goes out as jobs of at most 240 rows
-  (30 mm), each acknowledged before the next. Bands end on a blank row
-  where possible, so the seams fall between lines of text.
-- It ignores feed commands for roll paper. Every page ends in at least
-  20 mm of blank rows, enough to tear it off at the bar.
-- Raster data is sent without pauses. When data arrives slower than the
-  printer prints, it prints faint dotted copies of rows from about
-  12 mm earlier.
+A page is sent as one raster, followed by a feed of at least 20 mm so
+that it can be torn off at the bar. The raster goes out without pauses,
+because the printer has to receive data as fast as it prints, about
+90 rows (11 mm) per second. In tests with slower transfers, pages had
+faint dotted copies of rows from about 12 mm earlier, or broke off. After
+a page breaks off, switch the printer off and on.
 
 The printer may not answer the model query; setup then recognizes it by
 its Bluetooth name. Like the label printer, it accepts only one Bluetooth
-connection at a time, and another Bluetooth connection held open on the
-same adapter slows printing down noticeably.
+connection at a time. Another Bluetooth connection held open on the same
+adapter can slow the transfer down.
+
+These commands printed a 15 cm page correctly on hardware, sent by the
+[fichero-printer](https://github.com/chrisch4n/fichero-printer)
+integration through a local Bluetooth adapter. This profile, longer pages
+and Bluetooth proxies still need confirmation on hardware.
 
 ### Continuous-paper profiles
 
