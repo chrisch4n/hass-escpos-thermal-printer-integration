@@ -20,6 +20,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from ..capabilities.ble_profiles import (
     CRAFTSCO_4777_DIALECT,
+    FICHERO_A4_DIALECT,
     craftsco_4777_variant,
     is_craftsco_4777_name,
 )
@@ -57,6 +58,11 @@ _COMPRESSED_CHUNK_DELAY = 0.04
 _REPLY_TIMEOUT = 5
 _PRINT_TIMEOUT = 60
 _FATAL_STATUS = 0x56  # Cover open, paper out, or printhead overheated.
+# Fichero A4 (6181): the printer reads only the low byte of a GS v 0 row count
+# and prints one frame per job, so pages go out as jobs of at most 240 rows.
+_A4_BAND_ROWS = 240
+_A4_TEAR_ROWS = 160  # 20 mm from the printhead to the tear bar
+_A4_SETUP_PAUSE = 0.3  # It answers neither enable nor paper type.
 
 
 _AD_LOCAL_NAME_TYPES = (0x08, 0x09)  # shortened / complete local name
@@ -137,6 +143,27 @@ def _match_ack(data: bytes) -> bool:
     return data.startswith((b"\xaa", b"OK"))
 
 
+def fichero_a4_bands(pixels: bytes, rows: int, stride: int) -> list[tuple[int, int]]:
+    """(first row, row count) of the bands a Fichero A4 page is printed in.
+
+    A band ends on a blank row where its second half has one, so the seam
+    between two jobs falls between lines of text.
+    """
+    blank = bytes(stride)
+    bands = []
+    start = 0
+    while start < rows:
+        end = min(start + _A4_BAND_ROWS, rows)
+        if end < rows:
+            for last in range(end - 1, start + _A4_BAND_ROWS // 2 - 1, -1):
+                if pixels[last * stride : (last + 1) * stride] == blank:
+                    end = last + 1
+                    break
+        bands.append((start, end - start))
+        start = end
+    return bands
+
+
 def _compressed_raster(raster: bytes) -> bytes:
     """Convert the rendered GS v 0 bitmap to a LuckPrinter 1F 10 frame."""
     stride, rows = unpack_from("<HH", raster, 4)
@@ -157,6 +184,7 @@ class BlePrinterLink:
         self._client = client
         self._write = write
         self._with_response = "write-without-response" not in write.properties
+        self._mtu: int | None = None
         self._notifications: asyncio.Queue[bytes] = asyncio.Queue(maxsize=32)
         self._discarded_raster = False
 
@@ -167,11 +195,35 @@ class BlePrinterLink:
         if not self._notifications.full():
             self._notifications.put_nowait(bytes(data))
 
-    async def write(self, payload: bytes, *, compressed_raster: bool = False) -> None:
+    async def learn_mtu(self) -> None:
+        """Ask BlueZ for the negotiated MTU.
+
+        BlueZ can report the default 23 bytes on a characteristic although the
+        link negotiated more; acquiring the write channel returns the real
+        value. Proxies and other backends report their MTU themselves.
+        """
+        backend = getattr(self._client, "_backend", None)
+        if (acquire := getattr(backend, "_acquire_mtu", None)) is None:
+            return
+        try:
+            async with asyncio.timeout(_REPLY_TIMEOUT):
+                await acquire()
+        except (*BLE_ERRORS, AssertionError) as err:
+            _LOGGER.debug("Could not read the BLE MTU: %s", err)
+            return
+        if isinstance(mtu := getattr(backend, "_mtu_size", None), int):
+            self._mtu = mtu
+
+    async def write(
+        self, payload: bytes, *, compressed_raster: bool = False, paced: bool = True
+    ) -> None:
         """Write bounded ATT chunks, pacing writes without response."""
         size = _DEFAULT_ATT_PAYLOAD
         if not self._with_response:
-            size = max(1, min(_MAX_CHUNK, self._write.max_write_without_response_size))
+            size = self._write.max_write_without_response_size
+            if self._mtu is not None:
+                size = max(size, self._mtu - 3)
+            size = max(1, min(_MAX_CHUNK, size))
         if compressed_raster:
             size = min(size, _COMPRESSED_CHUNK)
         for offset in range(0, len(payload), size):
@@ -182,7 +234,7 @@ class BlePrinterLink:
                 )
             if compressed_raster:
                 await asyncio.sleep(_COMPRESSED_CHUNK_DELAY)
-            elif not self._with_response:
+            elif not self._with_response and paced:
                 await asyncio.sleep(0.02)
 
     def _check_raster_buffer(self) -> None:
@@ -231,11 +283,7 @@ class BlePrinterLink:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="ble_use_4777_profile"
             )
-        (status,) = await self.request(
-            b"\x10\xff\x40", lambda data: len(data) == 1 and data[0] < 0x80
-        )
-        if status & _FATAL_STATUS:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ble_printer_error")
+        await self._check_status()
         variant = None
         if is_4777:
             model = await self.read_model()
@@ -248,6 +296,10 @@ class BlePrinterLink:
 
         if density is not None:
             await self.request(b"\x10\xff\x10\x00" + bytes([density]), _match_ack)
+
+        if profile.dialect == FICHERO_A4_DIALECT:
+            await self._print_fichero_a4(profile, raster, feed_dots)
+            return
 
         aiyin = profile.dialect == "aiyin" or variant == "aiyin"
         await self._start_job(aiyin=aiyin, continuous=not profile.label_rows)
@@ -269,6 +321,44 @@ class BlePrinterLink:
 
         stop = b"\x10\xff\xfe\x45" if aiyin else b"\x10\xff\xf1\x45"
         await self.request(stop, _match_ack, _PRINT_TIMEOUT)
+
+    async def _check_status(self) -> None:
+        """Refuse to print with the cover open, without paper, or overheated."""
+        (status,) = await self.request(
+            b"\x10\xff\x40", lambda data: len(data) == 1 and data[0] < 0x80
+        )
+        if status & _FATAL_STATUS:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ble_printer_error")
+
+    async def _print_fichero_a4(
+        self, profile: BlePrinterProfile, raster: bytes, feed_dots: int
+    ) -> None:
+        """Print on the Fichero A4 printer (6181), one job per band.
+
+        Each band of at most 240 rows is a job of its own that ends with the
+        stop acknowledgement. Data goes out without pauses: a printer that
+        runs out of data prints faint copies of rows from its ring buffer.
+        Feed commands are ignored in roll mode, so the paper fed past the
+        tear bar is blank rows.
+        """
+        await self.learn_mtu()
+        stride = profile.width // 8
+        rows = unpack_from("<HH", raster, 4)[1] if raster else 0
+        feed = max(_A4_TEAR_ROWS, feed_dots)
+        pixels = (raster[8:] if raster else b"") + bytes(feed * stride)
+        rows += feed
+        for start, count in fichero_a4_bands(pixels, rows, stride):
+            # Vendor app sequence for roll paper: enable, wake-up, paper type 01.
+            await self.write(b"\x10\xff\xfe\x01")
+            await asyncio.sleep(_A4_SETUP_PAUSE)
+            await self.write(bytes(12))
+            await asyncio.sleep(0.05)
+            await self.write(b"\x10\xff\x10\x03\x01")
+            await asyncio.sleep(_A4_SETUP_PAUSE)
+            band = pixels[start * stride : (start + count) * stride]
+            await self.write(b"\x1dv0\x00" + pack("<HH", stride, count) + band, paced=False)
+            await asyncio.sleep(0.5)
+            await self.request(b"\x10\xff\xfe\x45", _match_ack, _PRINT_TIMEOUT)
 
     async def _start_job(self, *, aiyin: bool, continuous: bool) -> None:
         if not aiyin:

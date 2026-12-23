@@ -622,3 +622,134 @@ def test_adapters_report_the_label_geometry_for_design_tools():
     roll = adapter(BlePrinterProfile(name="Roll", width=384, dialect="lujiang"))
     assert (label.get_profile_pixel_width(), label.get_profile_label_height()) == (96, 240)
     assert (roll.get_profile_pixel_width(), roll.get_profile_label_height()) == (384, None)
+
+
+def test_fichero_a4_profile_maps_the_density_range():
+    """The A4 printer has five darkness levels, the label printers three."""
+    profiles = get_ble_profiles()
+    a4 = profiles["fichero_a4_6181"]
+    assert (a4.width, a4.dialect, a4.max_density, a4.label_rows) == (1648, "fichero_a4", 4, 0)
+    assert a4.matches_advertisement("FICHERO_6181_BLE")
+    job = BleRasterJob(a4)
+    job.set(density=8)
+    assert job.density == 4
+    job.set(density=4)
+    assert job.density == 2
+    label = BleRasterJob(profiles["fichero_label_d11s"])
+    label.set(density=8)
+    assert label.density == 2
+
+
+def test_fichero_a4_bands_end_between_lines():
+    """Bands hold at most 240 rows and end on a blank row where one is near."""
+    stride = 4
+    ink, blank = b"\xff" * stride, bytes(stride)
+    pixels = ink * 200 + blank * 10 + ink * 90
+    assert ble_transport.fichero_a4_bands(pixels, 300, stride) == [(0, 210), (210, 90)]
+    assert ble_transport.fichero_a4_bands(ink * 300, 300, stride) == [(0, 240), (240, 60)]
+
+
+async def test_fichero_a4_prints_one_job_per_band():
+    """A page goes out as jobs of at most 240 rows, unpaced, ending in blank paper."""
+    profile = get_ble_profiles()["fichero_a4_6181"]
+    char = SimpleNamespace(
+        properties=["write-without-response"], max_write_without_response_size=20
+    )
+
+    class Backend:
+        _mtu_size = None
+
+        async def _acquire_mtu(self):
+            # BlueZ reports MTU 23 on the characteristic until it is acquired.
+            self._mtu_size = 500
+
+    client = AsyncMock()
+    client._backend = Backend()
+    link = BlePrinterLink(client, char, "FICHERO_6181_BLE")
+    writes = []
+    stop = b"\x10\xff\xfe\x45"
+
+    async def send(_, payload, *, response):
+        writes.append(bytes(payload))
+        if reply := {b"\x10\xff\x40": b"\x00", b"\x10\xff\x10\x00\x03": b"OK", stop: b"\xaa"}.get(
+            bytes(payload)
+        ):
+            link.received(char, bytearray(reply))
+
+    client.write_gatt_char.side_effect = send
+    job = BleRasterJob(profile)
+    with Image.new("L", (profile.width, 300), 255) as image:
+        image.paste(0, (0, 0, 400, 300))
+        job.image(image)
+    raster = job.raster()
+
+    with patch.object(ble_transport.asyncio, "sleep", new=AsyncMock()) as sleep:
+        await link.print_job(profile, raster, job.paper_feed(), 3)
+
+    assert writes[:2] == [b"\x10\xff\x40", b"\x10\xff\x10\x00\x03"]
+    jobs, current = [], []
+    for payload in writes[2:]:
+        if payload == stop:
+            jobs.append(current)
+            current = []
+        else:
+            current.append(payload)
+    assert not current
+    assert len(jobs) == 2
+    stride = profile.width // 8
+    printed = b""
+    for job_writes in jobs:
+        assert job_writes[:3] == [b"\x10\xff\xfe\x01", bytes(12), b"\x10\xff\x10\x03\x01"]
+        assert 20 < max(map(len, job_writes[3:])) <= 200
+        frame = b"".join(job_writes[3:])
+        assert frame[:4] == b"\x1dv0\x00"
+        width, rows = unpack("<HH", frame[4:8])
+        assert width == stride
+        assert rows <= 240
+        assert len(frame) == 8 + rows * stride
+        printed += frame[8:]
+    # The page, then 20 mm of blank rows to clear the tear bar.
+    assert printed[: 300 * stride] == raster[8:]
+    assert printed[300 * stride :] == bytes(160 * stride)
+    # Only the commands are paced; raster chunks follow each other directly.
+    raster_chunks = sum(len(job_writes) - 3 for job_writes in jobs)
+    assert sleep.await_args_list.count(((0.02,), {})) == len(writes) - raster_chunks
+
+
+async def test_fichero_a4_setup_without_model_reply(hass):  # type: ignore[no-untyped-def]
+    """The A4 printer is recognised by its advertisement when it ignores the model query."""
+    profiles = get_ble_profiles()
+    api = Mock()
+    api.async_last_service_info.return_value = None
+    api.async_discovered_service_info.return_value = [
+        SimpleNamespace(address=_MAC, name="FICHERO_6181_BLE", service_uuids=[])
+    ]
+    link = AsyncMock()
+    link.advertised_name = "FICHERO_6181_BLE"
+    link.read_model.side_effect = TimeoutError("No reply to BLE command 10 ff 20 f0")
+
+    @asynccontextmanager
+    async def open_link(*args):
+        yield link
+
+    with (
+        patch.object(ble_steps, "bluetooth_api", return_value=api),
+        patch.object(ble_steps, "open_ble_printer", open_link),
+        patch.object(ble_adapter, "open_ble_printer", open_link),
+    ):
+        flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+        flow_id = flow["flow_id"]
+        await hass.config_entries.flow.async_configure(
+            flow_id, {CONF_CONNECTION_TYPE: "bluetooth_le"}
+        )
+        # A profile that names models still needs the reply.
+        result = await hass.config_entries.flow.async_configure(
+            flow_id, {"ble_profile": "fichero_label_d11s", "bt_mac": _MAC}
+        )
+        assert result["errors"] == {"base": "ble_cannot_connect"}
+        result = await hass.config_entries.flow.async_configure(
+            flow_id, {"ble_profile": "fichero_a4_6181", "bt_mac": _MAC}
+        )
+        assert result["type"] == "create_entry"
+        assert result["title"] == profiles["fichero_a4_6181"].name
+        await hass.async_block_till_done()
