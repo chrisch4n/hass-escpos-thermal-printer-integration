@@ -733,7 +733,7 @@ async def test_fichero_a4_waits_longer_for_longer_pages():
         patch.object(link, "request", record),
     ):
         await link.print_job(profile, header + bytes(2400 * profile.width // 8), 0, None)
-    # A full A4 page takes about 30 s at 90 rows per second.
+    # A full A4 page took 33 s on the printer.
     assert timeouts == [pytest.approx(140)]
 
 

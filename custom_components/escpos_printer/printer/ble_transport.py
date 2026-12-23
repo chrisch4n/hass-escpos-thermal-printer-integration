@@ -60,7 +60,7 @@ _PRINT_TIMEOUT = 60
 _FATAL_STATUS = 0x56  # Cover open, paper out, or printhead overheated.
 _A4_TEAR_ROWS = 160  # 20 mm, moves the last printed row past the tear bar.
 _A4_SETUP_PAUSE = 0.3  # The A4 printer answers neither enable, paper type nor feed.
-_A4_SLOWEST_ROWS = 30  # Rows per second to allow for; it prints about 90.
+_A4_SLOWEST_ROWS = 30  # Rows per second to allow for; it prints about 80.
 
 
 _AD_LOCAL_NAME_TYPES = (0x08, 0x09)  # shortened / complete local name
@@ -310,7 +310,7 @@ class BlePrinterLink:
     async def _print_fichero_a4(self, raster: bytes, feed_dots: int) -> None:
         """Print one page on the Fichero A4 printer (6181) on roll paper.
 
-        The raster goes out without pauses: the printer prints about 90 rows
+        The raster goes out without pauses: the printer prints about 80 rows
         per second, and 200 bytes every 20 ms are only 48. When it ran out of
         data in tests, it printed faint copies of earlier rows or stopped.
         """

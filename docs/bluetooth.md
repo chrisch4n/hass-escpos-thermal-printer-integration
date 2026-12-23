@@ -45,7 +45,7 @@ thermal printer for A4 roll paper. Choose the `FICHERO_6181_BLE` entry;
 A page is sent as one raster, followed by a feed of at least 20 mm so
 that it can be torn off at the bar. The raster goes out without pauses,
 because the printer has to receive data as fast as it prints, about
-90 rows (11 mm) per second. In tests with slower transfers, pages had
+80 rows (10 mm) per second. In tests with slower transfers, pages had
 faint dotted copies of rows from about 12 mm earlier, or broke off. After
 a page breaks off, switch the printer off and on.
 
@@ -54,10 +54,10 @@ its Bluetooth name. Like the label printer, it accepts only one Bluetooth
 connection at a time. Another Bluetooth connection held open on the same
 adapter can slow the transfer down.
 
-These commands printed a 15 cm page correctly on hardware, sent by the
-[fichero-printer](https://github.com/chrisch4n/fichero-printer)
-integration through a local Bluetooth adapter. This profile, longer pages
-and Bluetooth proxies still need confirmation on hardware.
+These commands printed a full A4 page (2351 rows) correctly on hardware,
+sent by the [fichero-printer](https://github.com/chrisch4n/fichero-printer)
+integration through a local Bluetooth adapter. This profile itself and
+Bluetooth proxies still need confirmation on hardware.
 
 ### Continuous-paper profiles
 
